@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>FinTrust 7-5-3-1 Rule Live Tracker</title>
+
+<style>
+body{
+  font-family: Arial, sans-serif;
+  background:#f4f6f9;
+  padding:15px;
+  margin:0;
+}
+
+h2{text-align:center;}
+
+label{
+  font-weight:600;
+  margin-top:10px;
+  display:block;
+}
+
+input, select{
+  width:100%;
+  padding:10px;
+  margin-top:5px;
+  margin-bottom:10px;
+  font-size:16px;
+  border:1px solid #ccc;
+  border-radius:6px;
+  box-sizing:border-box;
+  outline:none;
+}
+
+input:focus, select:focus{
+  border-color:#0a7cff;
+}
+
+button{
+  width:100%;
+  padding:10px;
+  font-size:16px;
+  background:#0a7cff;
+  color:white;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  margin-top:5px;
+}
+
+.small-btn{
+  padding:5px 8px;
+  font-size:13px;
+  width:auto;
+  margin:2px;
+}
+
+.whatsapp-btn{
+  background:#25D366;
+  color:white;
+}
+
+.filter-box{
+  margin-top:20px;
+}
+
+.table-wrapper{
+  overflow-x:auto;
+}
+
+table{
+  min-width:1400px;
+  border-collapse:collapse;
+  margin-top:15px;
+  background:white;
+}
+
+th,td{
+  border:1px solid #ddd;
+  padding:8px;
+  text-align:center;
+  font-size:14px;
+}
+
+th{
+  background:#0a7cff;
+  color:white;
+}
+
+.mature{
+  background:#d4edda;
+  color:#155724;
+  font-weight:bold;
+}
+
+.hold{
+  background:#f8d7da;
+  color:#721c24;
+}
+
+.profit{
+  color:green;
+  font-weight:bold;
+}
+
+.loss{
+  color:red;
+  font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<h2>7-5-3-1 Rule Live Tracker</h2>
+
+<label>Client Name</label>
+<input type="text" id="clientName">
+
+<label>Client Mobile (with country code)</label>
+<input type="text" id="mobile">
+
+<label>AMC Name</label>
+<input type="text" id="amcName" placeholder="Eg: HDFC Mutual Fund">
+
+<label>Scheme Name</label>
+<input type="text" id="schemeName" placeholder="Eg: HDFC Flexi Cap Fund">
+
+<label>Folio Number</label>
+<input type="text" id="folioNumber">
+
+<label>Fund Type</label>
+<select id="fundType">
+  <option value="Equity">Equity (7 Years)</option>
+  <option value="Hybrid">Hybrid (5 Years)</option>
+  <option value="Debt">Debt (3 Years)</option>
+  <option value="Liquid">Liquid (1 Year)</option>
+</select>
+
+<label>Investment Date</label>
+<input type="date" id="investDate">
+
+<label>Investment Amount</label>
+<input type="number" id="amount">
+
+<label>Current Value</label>
+<input type="number" id="currentValue">
+
+<button id="mainBtn" onclick="addClient()">Add Client</button>
+
+<div class="filter-box">
+<label>Filter by Fund Type</label>
+<select id="filterType" onchange="displayData()">
+  <option value="All">Show All</option>
+  <option value="Equity">Equity Only</option>
+  <option value="Hybrid">Hybrid Only</option>
+  <option value="Debt">Debt Only</option>
+  <option value="Liquid">Liquid Only</option>
+</select>
+</div>
+
+<div class="table-wrapper">
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Mobile</th>
+<th>AMC</th>
+<th>Scheme</th>
+<th>Folio</th>
+<th>Fund</th>
+<th>Invest Date</th>
+<th>Target</th>
+<th>Years Done</th>
+<th>Profit / Loss</th>
+<th>Status</th>
+<th>WhatsApp</th>
+<th>Edit</th>
+<th>Delete</th>
+</tr>
+</thead>
+<tbody id="dataTable"></tbody>
+</table>
+</div>
+
+<script>
+
+let clients = JSON.parse(localStorage.getItem("fintrustTracker")) || [];
+let editIndex = -1;
+
+function getTargetYears(type){
+  if(type==="Equity") return 7;
+  if(type==="Hybrid") return 5;
+  if(type==="Debt") return 3;
+  if(type==="Liquid") return 1;
+}
+
+function calculateYearsCompleted(date){
+  let investDate = new Date(date);
+  let today = new Date();
+  let diff = today - investDate;
+  return (diff / (1000*60*60*24*365)).toFixed(2);
+}
+
+function addClient(){
+
+  let name = document.getElementById("clientName").value;
+  let mobile = document.getElementById("mobile").value;
+  let amc = document.getElementById("amcName").value;
+  let scheme = document.getElementById("schemeName").value;
+  let folio = document.getElementById("folioNumber").value;
+  let type = document.getElementById("fundType").value;
+  let date = document.getElementById("investDate").value;
+  let amount = parseFloat(document.getElementById("amount").value) || 0;
+  let currentValue = parseFloat(document.getElementById("currentValue").value) || 0;
+
+  if(!name || !date){
+    alert("Please enter required details");
+    return;
+  }
+
+  if(editIndex === -1){
+    clients.push({name,mobile,amc,scheme,folio,type,date,amount,currentValue});
+  } else {
+    clients[editIndex] = {name,mobile,amc,scheme,folio,type,date,amount,currentValue};
+    editIndex = -1;
+    document.getElementById("mainBtn").innerText="Add Client";
+  }
+
+  localStorage.setItem("fintrustTracker", JSON.stringify(clients));
+  document.querySelectorAll("input").forEach(i=>i.value="");
+  displayData();
+}
+
+function sendWhatsApp(index){
+  let c = clients[index];
+  let profitLoss = (c.currentValue - c.amount).toFixed(2);
+  let rupee = "\u20B9";
+
+  let message = `Hello ${c.name},
+
+Investment Review Update:
+
+AMC: ${c.amc}
+Scheme: ${c.scheme}
+Fund Type: ${c.type}
+Folio: ${c.folio}
+Years Completed: ${calculateYearsCompleted(c.date)}
+Profit/Loss: ${rupee}${profitLoss}
+
+Kindly contact FinTrust for portfolio review.
+
+- FinTrust`;
+
+  let url = `https://wa.me/${c.mobile}?text=${encodeURIComponent(message)}`;
+  window.open(url, '_blank');
+}
+
+function editClient(index){
+  let c = clients[index];
+
+  document.getElementById("clientName").value = c.name;
+  document.getElementById("mobile").value = c.mobile;
+  document.getElementById("amcName").value = c.amc;
+  document.getElementById("schemeName").value = c.scheme;
+  document.getElementById("folioNumber").value = c.folio;
+  document.getElementById("fundType").value = c.type;
+  document.getElementById("investDate").value = c.date;
+  document.getElementById("amount").value = c.amount;
+  document.getElementById("currentValue").value = c.currentValue;
+
+  editIndex = index;
+  document.getElementById("mainBtn").innerText="Update Client";
+}
+
+function deleteClient(index){
+  clients.splice(index,1);
+  localStorage.setItem("fintrustTracker", JSON.stringify(clients));
+  displayData();
+}
+
+function displayData(){
+  let table = document.getElementById("dataTable");
+  let filter = document.getElementById("filterType").value;
+  table.innerHTML = "";
+
+  // Step 1: Filter Data
+  let filteredClients = clients.filter(c => {
+    if(filter === "All") return true;
+    return c.type === filter;
+  });
+
+  // Step 2: Sort Alphabetically by Client Name (A-Z)
+  filteredClients.sort((a, b) => 
+    a.name.localeCompare(b.name)
+  );
+
+  // Step 3: Display Sorted Data
+  filteredClients.forEach((c) => {
+
+    let target = getTargetYears(c.type);
+    let yearsCompleted = calculateYearsCompleted(c.date);
+    let status = yearsCompleted >= target ? "Mature - Review" : "Hold";
+    let profitLoss = (c.currentValue - c.amount).toFixed(2);
+    let profitClass = profitLoss >= 0 ? "profit" : "loss";
+
+    // IMPORTANT: get original index for edit/delete/whatsapp
+    let originalIndex = clients.indexOf(c);
+
+    let row = `
+    <tr class="${status.includes("Mature") ? 'mature':'hold'}">
+      <td>${c.name}</td>
+      <td>${c.mobile}</td>
+      <td>${c.amc}</td>
+      <td>${c.scheme}</td>
+      <td>${c.folio}</td>
+      <td>${c.type}</td>
+      <td>${c.date}</td>
+      <td>${target}</td>
+      <td>${yearsCompleted}</td>
+      <td class="${profitClass}">₹${profitLoss}</td>
+      <td>${status}</td>
+      <td><button class="small-btn whatsapp-btn" onclick="sendWhatsApp(${originalIndex})">Send</button></td>
+      <td><button class="small-btn" onclick="editClient(${originalIndex})">Edit</button></td>
+      <td><button class="small-btn" onclick="deleteClient(${originalIndex})">X</button></td>
+    </tr>
+    `;
+
+    table.innerHTML += row;
+  });
+}
+
+displayData();
+
+</script>
+
+</body>
+</html>
